@@ -1,6 +1,6 @@
 {
-    "hash": "acc7d9c7296332b8f91faa4dff055143",
-    "index_name": "experimental_condition_acc7d9c7",
+    "hash": "c315c824966391137a0f1d75fab3ec81",
+    "index_name": "experimental_condition_c315c824",
     "item_type": "experimental_condition",
     "mapping": {
         "dynamic_templates": [
@@ -163,6 +163,10 @@
                             "aliases": {
                                 "type": "keyword"
                             },
+                            "chemical_identifiers": {
+                                "copy_to": "_exact",
+                                "type": "keyword"
+                            },
                             "creation_timestamp": {
                                 "type": "date"
                             },
@@ -174,6 +178,9 @@
                             },
                             "description": {
                                 "type": "text"
+                            },
+                            "name": {
+                                "type": "keyword"
                             },
                             "notes": {
                                 "type": "text"

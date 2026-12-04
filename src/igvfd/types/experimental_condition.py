@@ -52,7 +52,10 @@ class ExperimentalCondition(Item):
     schema = load_schema('igvfd:schemas/experimental_condition.json')
     embedded_with_frame = [
         Path('lab', include=['@id', 'title']),
-        Path('controlled_terms', include=['@id', 'term_id', 'term_name', 'ontology_source']),
+        Path(
+            'controlled_terms',
+            include=['@id', 'term_id', 'term_name', 'ontology_source', 'chemical_identifiers'],
+        ),
     ]
 
     @calculated_property(

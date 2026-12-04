@@ -6,15 +6,30 @@ from .aliases import preserve_invalid_aliases
 from .dbxrefs import preserve_invalid_dbxrefs
 
 
-# The dbxrefs pattern as of controlled_term 3. The step below is historical once
-# released, so this value must not be edited to track a later schema change: doing so
-# would retroactively alter which values it strips. When controlled_term.json's pattern
-# next changes, freeze this constant under a versioned name for the existing step and add
-# a new constant for the new step. See
-# test_controlled_term_upgrade_dbxref_pattern_matches_schema.
-CONTROLLED_TERM_DBXREF_PATTERN = re.compile(
+# The dbxrefs pattern as of controlled_term 3, frozen for the released 2->3 step. A
+# released step is historical, so this value must not be edited to track a later schema
+# change: doing so would retroactively alter which values it strips.
+CONTROLLED_TERM_DBXREF_PATTERN_V3 = re.compile(
     r'^(PMID:[0-9]+|DOI:10\.[0-9]+/.+|CAS:\d{2,7}-\d{2}-\d)(?![\s\S])'
 )
+
+
+# The dbxrefs pattern as of controlled_term 6, which moved CAS Registry Numbers to
+# chemical_identifiers. When controlled_term.json's pattern next changes, freeze this
+# constant under a versioned name for the 5->6 step and add a new constant for the new
+# step. See test_controlled_term_upgrade_dbxref_pattern_matches_schema.
+CONTROLLED_TERM_DBXREF_PATTERN = re.compile(
+    r'^(PMID:[0-9]+|DOI:10\.[0-9]+/.+)(?![\s\S])'
+)
+
+
+# A ChEBI term_id, as the chemical_identifiers dependency of controlled_term 6 tests it.
+CONTROLLED_TERM_CHEBI_TERM_ID_PATTERN = re.compile(r'^CHEBI[:_]')
+
+
+# A CAS Registry Number as dbxrefs accepted it through controlled_term 5 and as
+# chemical_identifiers accepts it from controlled_term 6.
+CONTROLLED_TERM_CAS_PATTERN = re.compile(r'^CAS:\d{2,7}-\d{2}-\d(?![\s\S])')
 
 
 # The ControlledTerm aliases pattern as of controlled_term 5: lattice:<ontology>_<term>,
@@ -32,7 +47,7 @@ def controlled_term_1_2(value, system):
 
 @upgrade_step('controlled_term', '2', '3')
 def controlled_term_2_3(value, system):
-    preserve_invalid_dbxrefs(value, CONTROLLED_TERM_DBXREF_PATTERN)
+    preserve_invalid_dbxrefs(value, CONTROLLED_TERM_DBXREF_PATTERN_V3)
 
 
 @upgrade_step('controlled_term', '3', '4')
@@ -45,3 +60,17 @@ def controlled_term_4_5(value, system):
     # Stage 1 of DB2-84 added a compliant alias to every stored term before this step was
     # released, so it removes only the legacy aliases; they stay readable in notes.
     preserve_invalid_aliases(value, CONTROLLED_TERM_ALIAS_PATTERN)
+
+
+@upgrade_step('controlled_term', '5', '6')
+def controlled_term_5_6(value, system):
+    # CAS Registry Numbers moved from dbxrefs to chemical_identifiers, which only ChEBI
+    # terms and terms without a term_id may carry. Every stored term has a term_id, so a
+    # CAS number on a ChEBI term moves across and one on any other term goes to notes.
+    dbxrefs = value.get('dbxrefs') or []
+    cas_numbers = [dbxref for dbxref in dbxrefs if CONTROLLED_TERM_CAS_PATTERN.search(dbxref)]
+    if cas_numbers and CONTROLLED_TERM_CHEBI_TERM_ID_PATTERN.search(value.get('term_id', '')):
+        identifiers = value.setdefault('chemical_identifiers', [])
+        identifiers.extend(cas for cas in cas_numbers if cas not in identifiers)
+        value['dbxrefs'] = [dbxref for dbxref in dbxrefs if dbxref not in cas_numbers]
+    preserve_invalid_dbxrefs(value, CONTROLLED_TERM_DBXREF_PATTERN)

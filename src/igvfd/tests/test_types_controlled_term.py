@@ -21,6 +21,7 @@ def test_controlled_term_summary_without_ontology_label(testapp, controlled_term
 
 
 def test_controlled_term_required_fields(testapp):
+    testapp.post_json('/controlled_term', {'status': 'current'}, status=422)
     testapp.post_json(
         '/controlled_term',
         {
@@ -125,28 +126,207 @@ def test_controlled_term_with_all_fields(testapp):
     assert res.json['@graph'][0]['dbxrefs'] == ['PMID:12345678', 'DOI:10.1234/test']
 
 
-def test_controlled_term_dbxrefs_cas_pattern_valid(testapp):
+def test_controlled_term_dbxrefs_reject_cas(testapp):
+    # CAS Registry Numbers moved to chemical_identifiers in schema version 6.
+    for dbxref in ('CAS:50-00-0', '50-00-0'):
+        testapp.post_json(
+            '/controlled_term',
+            {
+                'term_id': 'CHEBI:99998',
+                'ontology_source': 'CHEBI',
+                'dbxrefs': [dbxref],
+                'status': 'current',
+            },
+            status=422
+        )
+
+
+def test_controlled_term_chebi_with_chemical_identifiers(testapp):
+    identifiers = ['PUBCHEM:2244', 'CAS:50-78-2', 'INCHIKEY:BSYNRYMUTXBXSQ-UHFFFAOYSA-N']
     item = {
         'term_id': 'CHEBI:99999',
         'ontology_source': 'CHEBI',
-        'dbxrefs': ['CAS:50-00-0'],
+        'chemical_identifiers': identifiers,
         'status': 'current',
     }
     res = testapp.post_json('/controlled_term', item, status=201)
-    assert res.json['@graph'][0]['dbxrefs'] == ['CAS:50-00-0']
+    assert res.json['@graph'][0]['chemical_identifiers'] == identifiers
+    assert res.json['@graph'][0]['@id'] == '/controlled_terms/CHEBI:99999/'
 
 
-def test_controlled_term_dbxrefs_cas_pattern_invalid(testapp):
+@pytest.mark.parametrize('identifier', [
+    'PUBCHEM:2244',
+    'CAS:50-78-2',
+    'INCHIKEY:BSYNRYMUTXBXSQ-UHFFFAOYSA-N',
+])
+def test_controlled_term_chemical_without_term_id(testapp, identifier):
+    # Any one of the identifiers is enough to register a chemical that has no ChEBI term.
+    item = {
+        'name': 'aspirin',
+        'chemical_identifiers': [identifier],
+        'status': 'current',
+    }
+    term = testapp.post_json('/controlled_term', item, status=201).json['@graph'][0]
+    assert term['@id'] == f'/controlled_terms/{term["uuid"]}/'
+    res = testapp.get(term['@id']).json
+    assert res['term_name'] == 'aspirin'
+    assert res['summary'] == 'aspirin'
+    assert 'term_id' not in res
+    assert 'ontology_source' not in res
+    assert 'definition' not in res
+
+
+def test_controlled_term_lookup_by_chemical_identifier(testapp):
+    item = {
+        'name': 'aspirin',
+        'chemical_identifiers': ['PUBCHEM:2244', 'CAS:50-78-2'],
+        'status': 'current',
+    }
+    term = testapp.post_json('/controlled_term', item, status=201).json['@graph'][0]
+    for identifier in item['chemical_identifiers']:
+        res = testapp.get(f'/controlled_terms/{identifier}/').maybe_follow()
+        assert res.json['uuid'] == term['uuid']
+
+
+@pytest.mark.parametrize('item', [
+    # Neither a term_id nor chemical identifiers.
+    {'name': 'aspirin'},
+    # A chemical without a term_id needs a name.
+    {'chemical_identifiers': ['PUBCHEM:2244']},
+    # ontology_source is not allowed without a term_id.
+    {'name': 'aspirin', 'chemical_identifiers': ['PUBCHEM:2244'], 'ontology_source': 'CHEBI'},
+    # The ontology supplies the name of a term with a term_id.
+    {'term_id': 'CHEBI:99997', 'ontology_source': 'CHEBI', 'name': 'aspirin'},
+    {'term_id': 'CL:0000000', 'ontology_source': 'CL', 'name': 'cell'},
+    {'name': 'aspirin', 'chemical_identifiers': []},
+    {'name': ' aspirin', 'chemical_identifiers': ['PUBCHEM:2244']},
+])
+def test_controlled_term_chemical_dependencies_rejected(testapp, item):
+    testapp.post_json('/controlled_term', {**item, 'status': 'current'}, status=422)
+
+
+@pytest.mark.parametrize('term_id, ontology_source', [
+    ('CL:0000000', 'CL'),
+    ('UBERON:0002107', 'UBERON'),
+    ('CVCL:0030', 'CVCL'),
+    ('EFO:0002755', 'EFO'),
+    ('uniprot:P01308', 'UniProt'),
+    ('NCBITaxon:9606', 'NCBITaxon'),
+])
+def test_controlled_term_chemical_identifiers_only_on_chemicals(testapp, term_id, ontology_source):
     testapp.post_json(
         '/controlled_term',
         {
-            'term_id': 'CHEBI:99998',
-            'ontology_source': 'CHEBI',
-            'dbxrefs': ['50-00-0'],
+            'term_id': term_id,
+            'ontology_source': ontology_source,
+            'chemical_identifiers': ['INCHIKEY:BSYNRYMUTXBXSQ-UHFFFAOYSA-N'],
             'status': 'current',
         },
-        status=422
+        status=422,
     )
+
+
+def test_controlled_term_chemical_identifiers_follow_term_id_not_ontology_source(testapp):
+    # The guard reads the term_id, so mislabeling a non-chemical term as CHEBI does not get past it.
+    testapp.post_json(
+        '/controlled_term',
+        {
+            'term_id': 'UBERON:0002107',
+            'ontology_source': 'CHEBI',
+            'chemical_identifiers': ['PUBCHEM:2244'],
+            'status': 'current',
+        },
+        status=422,
+    )
+
+
+@pytest.mark.parametrize('identifier', [
+    '2244',
+    'PUBCHEM:0',
+    'PUBCHEM:SID2244',
+    'pubchem:2244',
+    'CAS:50782',
+    'INCHIKEY:BSYNRYMUTXBXSQ-UHFFFAOYSA',
+    'INCHIKEY:bsynrymutxbxsq-uhfffaoysa-n',
+    'CHEBI:15365',
+    'InChI=1S/C9H8O4/c1-6(10)13-8-5-3-2-4-7(8)9(11)12/h2-5H,1H3,(H,11,12)',
+    'PUBCHEM:2244 ',
+])
+def test_controlled_term_chemical_identifiers_pattern_invalid(testapp, identifier):
+    testapp.post_json(
+        '/controlled_term',
+        {'name': 'aspirin', 'chemical_identifiers': [identifier], 'status': 'current'},
+        status=422,
+    )
+
+
+def test_controlled_term_chemical_identifier_unique_across_terms(testapp):
+    testapp.post_json(
+        '/controlled_term',
+        {
+            'term_id': 'CHEBI:99996',
+            'ontology_source': 'CHEBI',
+            'chemical_identifiers': ['PUBCHEM:2244', 'CAS:50-78-2'],
+            'status': 'current',
+        },
+        status=201,
+    )
+    # The same identifier on a second term conflicts, whichever other identifiers it carries.
+    testapp.post_json(
+        '/controlled_term',
+        {'name': 'aspirin', 'chemical_identifiers': ['CAS:50-78-2'], 'status': 'current'},
+        status=409,
+    )
+    testapp.post_json(
+        '/controlled_term',
+        {
+            'name': 'aspirin',
+            'chemical_identifiers': ['INCHIKEY:BSYNRYMUTXBXSQ-UHFFFAOYSA-N', 'PUBCHEM:2244'],
+            'status': 'current',
+        },
+        status=409,
+    )
+    # Dropping the disputed identifier lets the term in.
+    testapp.post_json(
+        '/controlled_term',
+        {
+            'name': 'aspirin',
+            'chemical_identifiers': ['INCHIKEY:BSYNRYMUTXBXSQ-UHFFFAOYSA-N'],
+            'status': 'current',
+        },
+        status=201,
+    )
+
+
+def test_controlled_term_chemical_gains_chebi_term_id(testapp):
+    # When ChEBI assigns an ID, the same object takes it: the uuid, and so every link, is kept.
+    term = testapp.post_json(
+        '/controlled_term',
+        {
+            'name': 'aspirin',
+            'chemical_identifiers': ['PUBCHEM:2244'],
+            'aliases': ['lattice:chemical_aspirin'],
+            'status': 'current',
+        },
+        status=201,
+    ).json['@graph'][0]
+    # name cannot stay once the term has a term_id, so the change is a PUT.
+    testapp.put_json(
+        term['@id'],
+        {
+            'term_id': 'CHEBI:99995',
+            'ontology_source': 'CHEBI',
+            'chemical_identifiers': ['PUBCHEM:2244'],
+            'aliases': ['lattice:chemical_aspirin', 'lattice:chebi_aspirin'],
+            'status': 'current',
+        },
+        status=200,
+    )
+    for path in ('/controlled_terms/CHEBI:99995/', '/controlled_terms/PUBCHEM:2244/', f'/{term["uuid"]}/'):
+        res = testapp.get(path).maybe_follow()
+        assert res.json['uuid'] == term['uuid']
+        assert res.json['@id'] == '/controlled_terms/CHEBI:99995/'
+        assert res.json['summary'] == 'CHEBI:99995'
 
 
 def test_controlled_term_hancestro_create(testapp):
@@ -263,9 +443,9 @@ def test_controlled_term_dbxrefs_patch(testapp):
     base = {'term_id': 'CHEBI:99994', 'ontology_source': 'CHEBI', 'status': 'current'}
     res = testapp.post_json('/controlled_term', base, status=201)
     at_id = res.json['@graph'][0]['@id']
-    patched = testapp.patch_json(at_id, {'dbxrefs': ['CAS:50-00-0']}, status=200)
-    assert patched.json['@graph'][0]['dbxrefs'] == ['CAS:50-00-0']
-    testapp.patch_json(at_id, {'dbxrefs': ['50-00-0']}, status=422)
+    patched = testapp.patch_json(at_id, {'dbxrefs': ['PMID:12345678']}, status=200)
+    assert patched.json['@graph'][0]['dbxrefs'] == ['PMID:12345678']
+    testapp.patch_json(at_id, {'dbxrefs': ['12345678']}, status=422)
     testapp.patch_json(at_id, {'dbxrefs': []}, status=422)
 
 

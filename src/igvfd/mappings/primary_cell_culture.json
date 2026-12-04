@@ -1,6 +1,6 @@
 {
-    "hash": "caa3a5ceca7b8cd959e9bf4c1b1608a8",
-    "index_name": "primary_cell_culture_caa3a5ce",
+    "hash": "6b6089ac2187237cc7db1649accb6a5c",
+    "index_name": "primary_cell_culture_6b6089ac",
     "item_type": "primary_cell_culture",
     "mapping": {
         "dynamic_templates": [
@@ -190,6 +190,9 @@
                             "aliases": {
                                 "type": "keyword"
                             },
+                            "chemical_identifiers": {
+                                "type": "keyword"
+                            },
                             "creation_timestamp": {
                                 "type": "date"
                             },
@@ -201,6 +204,9 @@
                             },
                             "description": {
                                 "type": "text"
+                            },
+                            "name": {
+                                "type": "keyword"
                             },
                             "notes": {
                                 "type": "text"
@@ -465,6 +471,9 @@
                             "aliases": {
                                 "type": "keyword"
                             },
+                            "chemical_identifiers": {
+                                "type": "keyword"
+                            },
                             "creation_timestamp": {
                                 "type": "date"
                             },
@@ -476,6 +485,9 @@
                             },
                             "description": {
                                 "type": "text"
+                            },
+                            "name": {
+                                "type": "keyword"
                             },
                             "notes": {
                                 "type": "text"

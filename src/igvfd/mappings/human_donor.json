@@ -1,6 +1,6 @@
 {
-    "hash": "55fe78d7b87a4dd25eccb46bec09ddb0",
-    "index_name": "human_donor_55fe78d7",
+    "hash": "c4cd2e92844679242487b5047df96d91",
+    "index_name": "human_donor_c4cd2e92",
     "item_type": "human_donor",
     "mapping": {
         "dynamic_templates": [
@@ -324,6 +324,9 @@
                             "aliases": {
                                 "type": "keyword"
                             },
+                            "chemical_identifiers": {
+                                "type": "keyword"
+                            },
                             "creation_timestamp": {
                                 "type": "date"
                             },
@@ -335,6 +338,9 @@
                             },
                             "description": {
                                 "type": "text"
+                            },
+                            "name": {
+                                "type": "keyword"
                             },
                             "notes": {
                                 "type": "text"

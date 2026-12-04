@@ -1,6 +1,6 @@
 {
-    "hash": "f70c4336688ca73ae7ac7271c2997d19",
-    "index_name": "non_human_donor_f70c4336",
+    "hash": "f38ce41f164687039bdc1e63eda53208",
+    "index_name": "non_human_donor_f38ce41f",
     "item_type": "non_human_donor",
     "mapping": {
         "dynamic_templates": [
@@ -320,6 +320,9 @@
                             "aliases": {
                                 "type": "keyword"
                             },
+                            "chemical_identifiers": {
+                                "type": "keyword"
+                            },
                             "creation_timestamp": {
                                 "type": "date"
                             },
@@ -331,6 +334,9 @@
                             },
                             "description": {
                                 "type": "text"
+                            },
+                            "name": {
+                                "type": "keyword"
                             },
                             "notes": {
                                 "type": "text"
