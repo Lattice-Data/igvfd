@@ -37,16 +37,28 @@ def test_controlled_term_upgrade_1_2_without_term_name(upgrader):
 
 
 # The ControlledTerm dbxrefs pattern as released with controlled_term 3.
-CONTROLLED_TERM_DBXREF_PATTERN_AS_RELEASED = (
+CONTROLLED_TERM_DBXREF_PATTERN_V3_AS_RELEASED = (
     r'^(PMID:[0-9]+|DOI:10\.[0-9]+/.+|CAS:\d{2,7}-\d{2}-\d)(?![\s\S])'
+)
+
+# The ControlledTerm dbxrefs pattern as released with controlled_term 6.
+CONTROLLED_TERM_DBXREF_PATTERN_AS_RELEASED = (
+    r'^(PMID:[0-9]+|DOI:10\.[0-9]+/.+)(?![\s\S])'
 )
 
 
 def test_controlled_term_upgrade_dbxref_pattern_is_frozen():
-    from igvfd.upgrade.controlled_term import CONTROLLED_TERM_DBXREF_PATTERN
+    from igvfd.upgrade.controlled_term import (
+        CONTROLLED_TERM_DBXREF_PATTERN,
+        CONTROLLED_TERM_DBXREF_PATTERN_V3,
+    )
 
-    assert CONTROLLED_TERM_DBXREF_PATTERN.pattern == CONTROLLED_TERM_DBXREF_PATTERN_AS_RELEASED, (
+    assert CONTROLLED_TERM_DBXREF_PATTERN_V3.pattern == CONTROLLED_TERM_DBXREF_PATTERN_V3_AS_RELEASED, (
         'The released 2->3 step must keep stripping exactly what it stripped on release. '
+        'Add a new constant and step rather than editing this one.'
+    )
+    assert CONTROLLED_TERM_DBXREF_PATTERN.pattern == CONTROLLED_TERM_DBXREF_PATTERN_AS_RELEASED, (
+        'The released 5->6 step must keep stripping exactly what it stripped on release. '
         'Add a new constant and step rather than editing this one.'
     )
 
@@ -195,3 +207,51 @@ def test_controlled_term_upgrade_from_3_applies_both_alias_steps(upgrader):
         'Aliases removed during schema upgrade: "lattice:liver\\n".\n'
         'Aliases removed during schema upgrade: "lattice:liver tissue".'
     )
+
+
+def test_controlled_term_upgrade_5_6_moves_cas_to_chemical_identifiers(upgrader):
+    value = {
+        'term_id': 'CHEBI:27300',
+        'ontology_source': 'CHEBI',
+        'dbxrefs': ['PMID:12345678', 'CAS:50-00-0'],
+        'schema_version': '5',
+    }
+    result = upgrader.upgrade('controlled_term', value, current_version='5', target_version='6')
+    assert result['schema_version'] == '6'
+    assert result['chemical_identifiers'] == ['CAS:50-00-0']
+    assert result['dbxrefs'] == ['PMID:12345678']
+    assert 'notes' not in result
+
+
+def test_controlled_term_upgrade_5_6_drops_dbxrefs_holding_only_cas(upgrader):
+    value = {
+        'term_id': 'CHEBI:27300',
+        'ontology_source': 'CHEBI',
+        'dbxrefs': ['CAS:50-00-0', 'CAS:67-97-0'],
+        'schema_version': '5',
+    }
+    result = upgrader.upgrade('controlled_term', value, current_version='5', target_version='6')
+    assert result['chemical_identifiers'] == ['CAS:50-00-0', 'CAS:67-97-0']
+    assert 'dbxrefs' not in result
+    assert 'notes' not in result
+
+
+def test_controlled_term_upgrade_5_6_preserves_cas_on_non_chemical_term_in_notes(upgrader):
+    # Only ChEBI terms may carry chemical_identifiers, so the CAS number cannot move.
+    value = {
+        'term_id': 'EFO:0002755',
+        'ontology_source': 'EFO',
+        'dbxrefs': ['PMID:12345678', 'CAS:50-00-0'],
+        'schema_version': '5',
+    }
+    result = upgrader.upgrade('controlled_term', value, current_version='5', target_version='6')
+    assert 'chemical_identifiers' not in result
+    assert result['dbxrefs'] == ['PMID:12345678']
+    assert result['notes'] == 'Legacy dbxrefs removed during schema upgrade: CAS:50-00-0.'
+
+
+@pytest.mark.parametrize('extra', [{}, {'dbxrefs': ['PMID:12345678']}])
+def test_controlled_term_upgrade_5_6_without_cas(upgrader, extra):
+    value = {'term_id': 'CL:0000000', 'ontology_source': 'CL', 'schema_version': '5', **extra}
+    result = upgrader.upgrade('controlled_term', value, current_version='5', target_version='6')
+    assert result == {**value, 'schema_version': '6'}

@@ -16,7 +16,11 @@ def _value(*ontology_sources):
         '@type': ['ExperimentalCondition'],
         '@id': '/experimental_conditions/IGVFDTEST0001/',
         'controlled_terms': [
-            {'@id': f'/controlled-terms/TEST:000000{index}/', 'ontology_source': source}
+            {
+                '@id': f'/controlled-terms/TEST:000000{index}/',
+                'term_id': f'TEST:000000{index}',
+                'ontology_source': source,
+            }
             for index, source in enumerate(ontology_sources)
         ],
     }
@@ -37,6 +41,19 @@ def test_unexpected_ontology_source_fires_warning(ontology_source):
     assert failures[0].__json__()['level_name'] == 'WARNING'
     assert '/controlled-terms/TEST:0000001/' in failures[0].detail
     assert f'`{ontology_source}`, expected CHEBI, UniProt or EFO.' in failures[0].detail
+
+
+def test_chemical_without_term_id_no_audit():
+    # A chemical identified only by chemical_identifiers has no term_id or ontology_source.
+    value = {
+        '@type': ['ExperimentalCondition'],
+        '@id': '/experimental_conditions/IGVFDTEST0001/',
+        'controlled_terms': [
+            {'@id': '/controlled-terms/e4a5b6c7-d8e9-4012-bcde-567890123457/', 'term_name': 'aspirin'},
+            {'@id': '/controlled-terms/TEST:0000001/', 'term_id': 'TEST:0000001', 'ontology_source': 'EFO'},
+        ],
+    }
+    assert list(audit_experimental_condition_controlled_term_ontology_source(value, {})) == []
 
 
 def test_one_warning_per_unexpected_term():
