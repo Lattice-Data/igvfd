@@ -1,6 +1,6 @@
 {
-    "hash": "d44bea251b0f9499e2aef5cf61e7bdca",
-    "index_name": "cell_line_d44bea25",
+    "hash": "fc71ca0ec4c3a33e2c7c933feb3b05b2",
+    "index_name": "cell_line_fc71ca0e",
     "item_type": "cell_line",
     "mapping": {
         "dynamic_templates": [
@@ -187,6 +187,9 @@
                             "aliases": {
                                 "type": "keyword"
                             },
+                            "chemical_identifiers": {
+                                "type": "keyword"
+                            },
                             "creation_timestamp": {
                                 "type": "date"
                             },
@@ -198,6 +201,9 @@
                             },
                             "description": {
                                 "type": "text"
+                            },
+                            "name": {
+                                "type": "keyword"
                             },
                             "notes": {
                                 "type": "text"
@@ -434,6 +440,9 @@
                             "aliases": {
                                 "type": "keyword"
                             },
+                            "chemical_identifiers": {
+                                "type": "keyword"
+                            },
                             "creation_timestamp": {
                                 "type": "date"
                             },
@@ -445,6 +454,9 @@
                             },
                             "description": {
                                 "type": "text"
+                            },
+                            "name": {
+                                "type": "keyword"
                             },
                             "notes": {
                                 "type": "text"
@@ -493,6 +505,9 @@
                             "aliases": {
                                 "type": "keyword"
                             },
+                            "chemical_identifiers": {
+                                "type": "keyword"
+                            },
                             "creation_timestamp": {
                                 "type": "date"
                             },
@@ -504,6 +519,9 @@
                             },
                             "description": {
                                 "type": "text"
+                            },
+                            "name": {
+                                "type": "keyword"
                             },
                             "notes": {
                                 "type": "text"
@@ -632,6 +650,9 @@
                             "aliases": {
                                 "type": "keyword"
                             },
+                            "chemical_identifiers": {
+                                "type": "keyword"
+                            },
                             "creation_timestamp": {
                                 "type": "date"
                             },
@@ -643,6 +664,9 @@
                             },
                             "description": {
                                 "type": "text"
+                            },
+                            "name": {
+                                "type": "keyword"
                             },
                             "notes": {
                                 "type": "text"

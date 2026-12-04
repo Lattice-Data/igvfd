@@ -1,6 +1,6 @@
 {
-    "hash": "d2394af7955f93e2060046dc48a77cf9",
-    "index_name": "organoid_d2394af7",
+    "hash": "773547422497f79b391dc1f5123bc908",
+    "index_name": "organoid_77354742",
     "item_type": "organoid",
     "mapping": {
         "dynamic_templates": [
@@ -187,6 +187,9 @@
                             "aliases": {
                                 "type": "keyword"
                             },
+                            "chemical_identifiers": {
+                                "type": "keyword"
+                            },
                             "creation_timestamp": {
                                 "type": "date"
                             },
@@ -198,6 +201,9 @@
                             },
                             "description": {
                                 "type": "text"
+                            },
+                            "name": {
+                                "type": "keyword"
                             },
                             "notes": {
                                 "type": "text"
@@ -374,6 +380,9 @@
                             "aliases": {
                                 "type": "keyword"
                             },
+                            "chemical_identifiers": {
+                                "type": "keyword"
+                            },
                             "creation_timestamp": {
                                 "type": "date"
                             },
@@ -385,6 +394,9 @@
                             },
                             "description": {
                                 "type": "text"
+                            },
+                            "name": {
+                                "type": "keyword"
                             },
                             "notes": {
                                 "type": "text"
@@ -499,6 +511,9 @@
                             "aliases": {
                                 "type": "keyword"
                             },
+                            "chemical_identifiers": {
+                                "type": "keyword"
+                            },
                             "creation_timestamp": {
                                 "type": "date"
                             },
@@ -510,6 +525,9 @@
                             },
                             "description": {
                                 "type": "text"
+                            },
+                            "name": {
+                                "type": "keyword"
                             },
                             "notes": {
                                 "type": "text"
@@ -573,6 +591,9 @@
                             "aliases": {
                                 "type": "keyword"
                             },
+                            "chemical_identifiers": {
+                                "type": "keyword"
+                            },
                             "creation_timestamp": {
                                 "type": "date"
                             },
@@ -584,6 +605,9 @@
                             },
                             "description": {
                                 "type": "text"
+                            },
+                            "name": {
+                                "type": "keyword"
                             },
                             "notes": {
                                 "type": "text"

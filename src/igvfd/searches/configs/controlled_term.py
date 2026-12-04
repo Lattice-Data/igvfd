@@ -42,6 +42,9 @@ def controlled_term():
             'ontology_source': {
                 'title': 'Ontology Source'
             },
+            'chemical_identifiers': {
+                'title': 'Chemical Identifiers'
+            },
             'definition': {
                 'title': 'Definition'
             },

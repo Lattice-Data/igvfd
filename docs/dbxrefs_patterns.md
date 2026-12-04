@@ -127,13 +127,17 @@ study.
 
 ## ControlledTerm
 
-ControlledTerm accepts literature and chemical-registry identifiers:
+ControlledTerm accepts literature identifiers:
 
 ```regex
-^(PMID:[0-9]+|DOI:10\.[0-9]+/.+|CAS:\d{2,7}-\d{2}-\d)(?![\s\S])
+^(PMID:[0-9]+|DOI:10\.[0-9]+/.+)(?![\s\S])
 ```
 
-Examples: `PMID:12345678`, `DOI:10.1038/s41586-020-2649-2`, `CAS:50-00-0`.
+Examples: `PMID:12345678`, `DOI:10.1038/s41586-020-2649-2`.
+
+CAS Registry Numbers were accepted here through schema version 5. From version 6
+they belong in `chemical_identifiers`, together with PubChem Compound CIDs and
+InChIKeys (`CAS:50-00-0`, `PUBCHEM:2244`, `INCHIKEY:BSYNRYMUTXBXSQ-UHFFFAOYSA-N`).
 
 ControlledTerm is not part of the archive hierarchy, so this change leaves its
 accepted identifiers alone. It does share the two array-level rules and the

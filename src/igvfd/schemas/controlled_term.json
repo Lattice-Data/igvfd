@@ -2,12 +2,58 @@
     "title": "Controlled Term",
     "$id": "/profiles/controlled_term.json",
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "description": "A controlled vocabulary term from biological ontologies for sample classification and metadata annotation.",
+    "description": "A controlled vocabulary term for sample classification and metadata annotation. Most terms come from a biological ontology and are identified by term_id. A chemical that has no ChEBI term is identified by its chemical_identifiers (PubChem CID, CAS Registry Number or InChIKey) and a submitted name instead.",
     "type": "object",
-    "required": [
-        "term_id",
-        "ontology_source"
+    "anyOf": [
+        {
+            "required": [
+                "term_id"
+            ]
+        },
+        {
+            "required": [
+                "chemical_identifiers",
+                "name"
+            ]
+        }
     ],
+    "dependentSchemas": {
+        "term_id": {
+            "comment": "A term with a term_id names its ontology and takes its name from that ontology.",
+            "required": [
+                "ontology_source"
+            ],
+            "not": {
+                "required": [
+                    "name"
+                ]
+            }
+        },
+        "ontology_source": {
+            "required": [
+                "term_id"
+            ]
+        },
+        "chemical_identifiers": {
+            "comment": "Only ChEBI terms and terms without a term_id may carry chemical identifiers.",
+            "anyOf": [
+                {
+                    "not": {
+                        "required": [
+                            "term_id"
+                        ]
+                    }
+                },
+                {
+                    "properties": {
+                        "term_id": {
+                            "pattern": "^CHEBI[:_]"
+                        }
+                    }
+                }
+            ]
+        }
+    },
     "identifyingProperties": [
         "uuid",
         "aliases",
@@ -24,14 +70,14 @@
     ],
     "properties": {
         "schema_version": {
-            "default": "5"
+            "default": "6"
         },
         "aliases": {
             "items": {
                 "uniqueKey": "alias",
                 "title": "Lab Alias",
                 "description": "A lab specific identifier to reference an object.",
-                "comment": "ControlledTerm aliases take the form lattice:<ontology>_<term>, using only lowercase letters, digits and single underscores (e.g. lattice:uberon_liver). The ontology part is the lowercased term_id prefix (e.g. uberon, ncbitaxon, anti_uniprot).",
+                "comment": "ControlledTerm aliases take the form lattice:<ontology>_<term>, using only lowercase letters, digits and single underscores (e.g. lattice:uberon_liver). The ontology part is the lowercased term_id prefix (e.g. uberon, ncbitaxon, anti_uniprot), or chemical for a chemical without a term_id (e.g. lattice:chemical_palbociclib_isethionate).",
                 "type": "string",
                 "pattern": "^lattice:[a-z0-9]+(?:_[a-z0-9]+)+(?![\\s\\S])"
             },
@@ -41,7 +87,8 @@
         },
         "term_id": {
             "title": "Term ID",
-            "description": "An ontology identifier from the specified ontology source.",
+            "description": "An ontology identifier from the specified ontology source. For chemicals this is the ChEBI identifier; a chemical without a ChEBI term omits term_id and is identified by chemical_identifiers.",
+            "comment": "This property is affected by dependencies. See dependentSchemas. Either term_id, or both chemical_identifiers and name, is required.",
             "type": "string",
             "uniqueKey": "controlled_term:term_id",
             "pattern": "^(CL|EFO|MONDO|UBERON|HANCESTRO|HsapDv|MmusDv|PATO|NCBITaxon|FBbt|FBdv|ZFA|ZFS|WBbt|WBls|CVCL|CHEBI|uniprot|anti-uniprot)[:_][A-Za-z0-9_]+$"
@@ -49,6 +96,7 @@
         "ontology_source": {
             "title": "Ontology Source",
             "description": "The source ontology this term comes from.",
+            "comment": "This property is affected by dependencies. See dependentSchemas. Required with term_id and not allowed without it.",
             "type": "string",
             "enum": [
                 "CL",
@@ -71,26 +119,55 @@
                 "UniProt"
             ]
         },
+        "name": {
+            "title": "Name",
+            "description": "The name of a chemical that has no ChEBI term. Terms with a term_id take their name from the ontology and do not submit one.",
+            "comment": "This property is affected by dependencies. See dependentSchemas. Required when term_id is absent and not allowed when term_id is present.",
+            "type": "string",
+            "pattern": "^(\\S+(\\s|\\S)*\\S+|\\S)$",
+            "submissionExample": {
+                "appscript": "\"palbociclib isethionate\""
+            }
+        },
+        "chemical_identifiers": {
+            "title": "Chemical Identifiers",
+            "description": "Identifiers of this chemical outside ChEBI: PubChem Compound CIDs, CAS Registry Numbers and InChIKeys. List every identifier that is known for the exact form used. Each identifier can belong to only one term.",
+            "comment": "This property is affected by dependencies. See dependentSchemas. Allowed only on ChEBI terms and on terms without a term_id. PUBCHEM is a Compound CID, not a Substance SID.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+                "title": "Chemical Identifier",
+                "description": "A PubChem Compound CID prefixed with PUBCHEM:, a CAS Registry Number prefixed with CAS:, or an InChIKey prefixed with INCHIKEY:.",
+                "type": "string",
+                "uniqueKey": "controlled_term:term_id",
+                "pattern": "^(PUBCHEM:[1-9][0-9]*|CAS:\\d{2,7}-\\d{2}-\\d|INCHIKEY:[A-Z]{14}-[A-Z]{10}-[A-Z])(?![\\s\\S])"
+            },
+            "submissionExample": {
+                "appscript": "[\"PUBCHEM:2244\", \"CAS:50-78-2\", \"INCHIKEY:BSYNRYMUTXBXSQ-UHFFFAOYSA-N\"]"
+            }
+        },
         "dbxrefs": {
             "title": "External References",
-            "description": "External identifiers for this ontology term, including CAS Registry Numbers for chemical substances.",
+            "description": "External references for this term.",
             "type": "array",
             "minItems": 1,
             "uniqueItems": true,
             "items": {
                 "title": "External Identifier",
-                "description": "An identifier from an external resource (PMID, DOI, or CAS Registry Number prefixed with CAS:).",
+                "description": "An identifier from an external resource (PMID or DOI).",
                 "type": "string",
-                "pattern": "^(PMID:[0-9]+|DOI:10\\.[0-9]+/.+|CAS:\\d{2,7}-\\d{2}-\\d)(?![\\s\\S])"
+                "pattern": "^(PMID:[0-9]+|DOI:10\\.[0-9]+/.+)(?![\\s\\S])"
             },
             "submissionExample": {
-                "appscript": "[\"PMID:12345678\", \"CAS:50-00-0\"]"
+                "appscript": "[\"PMID:12345678\", \"DOI:10.1234/example\"]"
             }
         }
     },
     "fuzzy_searchable_fields": [
         "aliases",
         "description",
+        "name",
         "term_name",
         "definition",
         "synonyms"
@@ -98,7 +175,8 @@
     "exact_searchable_fields": [
         "@type",
         "term_id",
-        "ontology_source"
+        "ontology_source",
+        "chemical_identifiers"
     ],
     "changelog": "/profiles/changelogs/controlled_term.md"
 }
