@@ -31,7 +31,7 @@ def split_antibody_prefix(term_id):
     unique_key='controlled_term:term_id',
     properties={
         'title': 'Controlled Terms',
-        'description': 'Listing of controlled vocabulary terms from biological ontologies',
+        'description': 'Listing of controlled vocabulary terms: ontology terms and chemicals',
     }
 )
 class ControlledTerm(Item):
@@ -55,15 +55,19 @@ class ControlledTerm(Item):
         )) or None
 
     @calculated_property(
-        condition='term_id',
         schema={
             'title': 'Term Name',
             'type': 'string',
-            'description': 'Human readable name for the ontology term',
+            'description': (
+                'Human readable name for the term: the ontology label, '
+                'or the submitted name of a chemical that has no term_id.'
+            ),
             'notSubmittable': True,
         }
     )
-    def term_name(self, registry, term_id):
+    def term_name(self, registry, term_id=None, name=None):
+        if not term_id:
+            return name or ''
         term_prefix, term_to_lookup = split_antibody_prefix(term_id)
         name = self._get_ontology_string(registry, term_to_lookup, 'label')
         if not name:
@@ -101,16 +105,15 @@ class ControlledTerm(Item):
         return self._get_ontology_slims(registry, term_id, 'synonyms')
 
     @calculated_property(
-        condition='term_id',
         schema={
             'title': 'Summary',
             'type': 'string',
-            'description': 'The ontology term identifier (same as term_id).',
+            'description': 'The ontology term identifier, or the name of a chemical that has no term_id.',
             'notSubmittable': True,
         }
     )
-    def summary(self, term_id):
-        return term_id
+    def summary(self, term_id=None, name=None):
+        return term_id or name or str(self.uuid)
 
 
 def isAllowedTerm(value, schema):

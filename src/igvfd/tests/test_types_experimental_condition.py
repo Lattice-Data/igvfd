@@ -63,6 +63,25 @@ def test_experimental_condition_summary_time_point_formatting(
     assert _post(testapp, item).json['@graph'][0]['summary'] == expected
 
 
+def test_experimental_condition_chemical_without_term_id(testapp, other_lab, controlled_term_uniprot):
+    # A chemical with no ChEBI term is linked by any of its identifiers and named by its submitted name.
+    testapp.post_json(
+        '/controlled_term',
+        {'name': 'aspirin', 'chemical_identifiers': ['PUBCHEM:2244', 'CAS:50-78-2'], 'status': 'current'},
+        status=201,
+    )
+    condition = testapp.post_json(
+        '/experimental_condition',
+        {'lab': other_lab['@id'], 'controlled_terms': [controlled_term_uniprot['@id'], 'CAS:50-78-2']},
+        status=201,
+    ).json['@graph'][0]
+    res = testapp.get(condition['@id']).json
+    assert res['summary'] == 'INS_HUMAN and aspirin'
+    assert res['controlled_terms'][1]['term_name'] == 'aspirin'
+    assert 'term_id' not in res['controlled_terms'][1]
+    assert res['controlled_terms'][1]['chemical_identifiers'] == ['PUBCHEM:2244', 'CAS:50-78-2']
+
+
 def test_experimental_condition_summary_two_terms(testapp, experimental_condition_multiple_terms):
     res = testapp.get(experimental_condition_multiple_terms['@id'])
     assert res.json['summary'] == 'INS_HUMAN and water, 8 hours'

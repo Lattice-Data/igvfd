@@ -1,6 +1,6 @@
 {
-    "hash": "bfa551a9ee93783a1962b98cd18e32f9",
-    "index_name": "droplet_based_library_bfa551a9",
+    "hash": "033027a1b8a0a44af45bf7535776ff0e",
+    "index_name": "droplet_based_library_033027a1",
     "item_type": "droplet_based_library",
     "mapping": {
         "dynamic_templates": [
@@ -242,6 +242,9 @@
                             "aliases": {
                                 "type": "keyword"
                             },
+                            "chemical_identifiers": {
+                                "type": "keyword"
+                            },
                             "creation_timestamp": {
                                 "type": "date"
                             },
@@ -253,6 +256,9 @@
                             },
                             "description": {
                                 "type": "text"
+                            },
+                            "name": {
+                                "type": "keyword"
                             },
                             "notes": {
                                 "type": "text"
