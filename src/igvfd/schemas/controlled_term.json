@@ -139,9 +139,13 @@
             "items": {
                 "title": "Chemical Identifier",
                 "description": "A PubChem Compound CID prefixed with PUBCHEM:, a CAS Registry Number prefixed with CAS:, or an InChIKey prefixed with INCHIKEY:.",
+                "comment": "Numbers are written without leading zeros, so each identifier has one spelling and the unique key catches every duplicate. A CAS Registry Number must also have a valid check digit.",
                 "type": "string",
                 "uniqueKey": "controlled_term:term_id",
-                "pattern": "^(PUBCHEM:[1-9][0-9]*|CAS:\\d{2,7}-\\d{2}-\\d|INCHIKEY:[A-Z]{14}-[A-Z]{10}-[A-Z])(?![\\s\\S])"
+                "pattern": "^(PUBCHEM:[1-9][0-9]*|CAS:[1-9]\\d{1,6}-\\d{2}-\\d|INCHIKEY:[A-Z]{14}-[A-Z]{10}-[A-Z])(?![\\s\\S])",
+                "validators": [
+                    "isValidCasCheckDigit"
+                ]
             },
             "submissionExample": {
                 "appscript": "[\"PUBCHEM:2244\", \"CAS:50-78-2\", \"INCHIKEY:BSYNRYMUTXBXSQ-UHFFFAOYSA-N\"]"

@@ -10,6 +10,7 @@ from snovault.schema_utils import VALIDATOR_REGISTRY
 from .base import (
     Item,
 )
+from ..cas import cas_check_digit_is_valid
 
 
 ANTIBODY_TERM_PREFIX = 'anti-'
@@ -138,3 +139,23 @@ def isAllowedTerm(value, schema):
 
 
 VALIDATOR_REGISTRY['isAllowedTerm'] = isAllowedTerm
+
+
+CAS_PREFIX = 'CAS:'
+
+
+def isValidCasCheckDigit(value, schema):
+    """Reject a CAS: chemical identifier whose last digit is not its check digit."""
+    # The pattern runs as well and reports malformed identifiers, so those return no error here.
+    if not isinstance(value, str) or not value.startswith(CAS_PREFIX):
+        return None
+    number = value[len(CAS_PREFIX):]
+    parts = number.split('-')
+    if len(parts) != 3 or not all(part.isdigit() for part in parts):
+        return None
+    if cas_check_digit_is_valid(number):
+        return None
+    return f'{value!r} does not have a valid CAS check digit.'
+
+
+VALIDATOR_REGISTRY['isValidCasCheckDigit'] = isValidCasCheckDigit

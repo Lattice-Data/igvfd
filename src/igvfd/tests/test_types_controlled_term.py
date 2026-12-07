@@ -247,6 +247,12 @@ def test_controlled_term_chemical_identifiers_follow_term_id_not_ontology_source
     'PUBCHEM:SID2244',
     'pubchem:2244',
     'CAS:50782',
+    # A leading zero would give the same number a second spelling, which the unique key would miss.
+    'CAS:050-78-2',
+    'CAS:0-78-2',
+    # Wrong check digit: aspirin is 50-78-2.
+    'CAS:50-78-3',
+    'CAS:51-78-2',
     'INCHIKEY:BSYNRYMUTXBXSQ-UHFFFAOYSA',
     'INCHIKEY:bsynrymutxbxsq-uhfffaoysa-n',
     'CHEBI:15365',
@@ -458,3 +464,26 @@ def test_controlled_term_dbxrefs_patch(testapp):
 def test_split_antibody_prefix(term_id, expected):
     from igvfd.types.controlled_term import split_antibody_prefix
     assert split_antibody_prefix(term_id) == expected
+
+
+def test_controlled_term_cas_check_digit_error_message(testapp):
+    res = testapp.post_json(
+        '/controlled_term',
+        {'name': 'aspirin', 'chemical_identifiers': ['PUBCHEM:2244', 'CAS:50-78-3'], 'status': 'current'},
+        status=422,
+    )
+    assert "'CAS:50-78-3' does not have a valid CAS check digit." in res.text
+
+
+@pytest.mark.parametrize('cas_number, valid', [
+    ('50-78-2', True),
+    ('7732-18-5', True),
+    ('1406-16-2', True),
+    ('827022-33-3', True),
+    ('50-78-3', False),
+    ('7732-18-4', False),
+    ('7723-18-5', False),
+])
+def test_cas_check_digit_is_valid(cas_number, valid):
+    from igvfd.cas import cas_check_digit_is_valid
+    assert cas_check_digit_is_valid(cas_number) is valid

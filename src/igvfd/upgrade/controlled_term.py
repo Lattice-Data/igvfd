@@ -2,6 +2,7 @@ import re
 
 from snovault.upgrader import upgrade_step
 
+from ..cas import cas_check_digit_is_valid
 from .aliases import preserve_invalid_aliases
 from .dbxrefs import preserve_invalid_dbxrefs
 
@@ -27,9 +28,15 @@ CONTROLLED_TERM_DBXREF_PATTERN = re.compile(
 CONTROLLED_TERM_CHEBI_TERM_ID_PATTERN = re.compile(r'^CHEBI[:_]')
 
 
-# A CAS Registry Number as dbxrefs accepted it through controlled_term 5 and as
-# chemical_identifiers accepts it from controlled_term 6.
-CONTROLLED_TERM_CAS_PATTERN = re.compile(r'^CAS:\d{2,7}-\d{2}-\d(?![\s\S])')
+# A CAS Registry Number as chemical_identifiers accepts it in controlled_term 6: no
+# leading zero, and a valid check digit, which _is_chemical_identifier_cas also tests.
+CONTROLLED_TERM_CHEMICAL_CAS_PATTERN = re.compile(r'^CAS:[1-9]\d{1,6}-\d{2}-\d(?![\s\S])')
+
+
+def _is_chemical_identifier_cas(dbxref):
+    if not CONTROLLED_TERM_CHEMICAL_CAS_PATTERN.search(dbxref):
+        return False
+    return cas_check_digit_is_valid(dbxref[len('CAS:'):])
 
 
 # The ControlledTerm aliases pattern as of controlled_term 5: lattice:<ontology>_<term>,
@@ -67,8 +74,10 @@ def controlled_term_5_6(value, system):
     # CAS Registry Numbers moved from dbxrefs to chemical_identifiers, which only ChEBI
     # terms and terms without a term_id may carry. Every stored term has a term_id, so a
     # CAS number on a ChEBI term moves across and one on any other term goes to notes.
+    # A CAS number chemical_identifiers rejects (a leading zero or a wrong check digit)
+    # stays behind in dbxrefs, which no longer accepts CAS, so it goes to notes too.
     dbxrefs = value.get('dbxrefs') or []
-    cas_numbers = [dbxref for dbxref in dbxrefs if CONTROLLED_TERM_CAS_PATTERN.search(dbxref)]
+    cas_numbers = [dbxref for dbxref in dbxrefs if _is_chemical_identifier_cas(dbxref)]
     if cas_numbers and CONTROLLED_TERM_CHEBI_TERM_ID_PATTERN.search(value.get('term_id', '')):
         identifiers = value.setdefault('chemical_identifiers', [])
         identifiers.extend(cas for cas in cas_numbers if cas not in identifiers)

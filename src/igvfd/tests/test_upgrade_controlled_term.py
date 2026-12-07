@@ -250,6 +250,21 @@ def test_controlled_term_upgrade_5_6_preserves_cas_on_non_chemical_term_in_notes
     assert result['notes'] == 'Legacy dbxrefs removed during schema upgrade: CAS:50-00-0.'
 
 
+def test_controlled_term_upgrade_5_6_preserves_rejected_cas_in_notes(upgrader):
+    # chemical_identifiers rejects a leading zero and a wrong check digit, so those stay
+    # out of it and are preserved in notes; the valid number moves across.
+    value = {
+        'term_id': 'CHEBI:15365',
+        'ontology_source': 'CHEBI',
+        'dbxrefs': ['CAS:50-78-2', 'CAS:050-78-2', 'CAS:50-78-3'],
+        'schema_version': '5',
+    }
+    result = upgrader.upgrade('controlled_term', value, current_version='5', target_version='6')
+    assert result['chemical_identifiers'] == ['CAS:50-78-2']
+    assert 'dbxrefs' not in result
+    assert result['notes'] == 'Legacy dbxrefs removed during schema upgrade: CAS:050-78-2, CAS:50-78-3.'
+
+
 @pytest.mark.parametrize('extra', [{}, {'dbxrefs': ['PMID:12345678']}])
 def test_controlled_term_upgrade_5_6_without_cas(upgrader, extra):
     value = {'term_id': 'CL:0000000', 'ontology_source': 'CL', 'schema_version': '5', **extra}
