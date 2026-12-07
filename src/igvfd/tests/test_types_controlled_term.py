@@ -200,6 +200,7 @@ def test_controlled_term_lookup_by_chemical_identifier(testapp):
     {'term_id': 'CL:0000000', 'ontology_source': 'CL', 'name': 'cell'},
     {'name': 'aspirin', 'chemical_identifiers': []},
     {'name': ' aspirin', 'chemical_identifiers': ['PUBCHEM:2244']},
+    {'name': 'aspirin\n', 'chemical_identifiers': ['PUBCHEM:2244']},
 ])
 def test_controlled_term_chemical_dependencies_rejected(testapp, item):
     testapp.post_json('/controlled_term', {**item, 'status': 'current'}, status=422)

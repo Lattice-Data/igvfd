@@ -59,14 +59,14 @@
         "term_id": "CHEBI:27300",
         "ontology_source": "CHEBI",
         "uuid": "e4a5b6c7-d8e9-4012-bcde-567890123456",
-        "schema_version": "2",
+        "schema_version": "6",
         "status": "current",
         "aliases": [
             "lattice:chebi_vitamin_d",
             "lattice:chebi_27300"
         ],
         "chemical_identifiers": [
-            "CAS:50-00-0"
+            "CAS:1406-16-2"
         ]
     },
     {
