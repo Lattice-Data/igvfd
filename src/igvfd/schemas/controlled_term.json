@@ -124,7 +124,7 @@
             "description": "The name of a chemical that has no ChEBI term. Terms with a term_id take their name from the ontology and do not submit one.",
             "comment": "This property is affected by dependencies. See dependentSchemas. Required when term_id is absent and not allowed when term_id is present.",
             "type": "string",
-            "pattern": "^(\\S+(\\s|\\S)*\\S+|\\S)$",
+            "pattern": "^(\\S+(\\s|\\S)*\\S+|\\S)(?![\\s\\S])",
             "submissionExample": {
                 "appscript": "\"palbociclib isethionate\""
             }

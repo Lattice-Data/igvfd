@@ -137,10 +137,10 @@ Examples: `PMID:12345678`, `DOI:10.1038/s41586-020-2649-2`.
 
 CAS Registry Numbers were accepted here through schema version 5. From version 6
 they belong in `chemical_identifiers`, together with PubChem Compound CIDs and
-InChIKeys (`CAS:50-00-0`, `PUBCHEM:2244`, `INCHIKEY:BSYNRYMUTXBXSQ-UHFFFAOYSA-N`).
+InChIKeys (`CAS:50-78-2`, `PUBCHEM:2244`, `INCHIKEY:BSYNRYMUTXBXSQ-UHFFFAOYSA-N`).
 
-ControlledTerm is not part of the archive hierarchy, so this change leaves its
-accepted identifiers alone. It does share the two array-level rules and the
+ControlledTerm is not part of the archive hierarchy, so the archive-hierarchy
+change did not alter its accepted identifiers. It does share the two array-level rules and the
 end-of-input anchoring, which required a `schema_version` bump to 3 and an upgrade
 step, since unlike the two new file-set properties it could already hold values.
 
