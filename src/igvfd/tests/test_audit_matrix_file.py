@@ -460,3 +460,117 @@ def test_matrix_file_index_depends_on_derived_from_files(
     )
     res = indexer_testapp.get(matrix_file['@id'] + '@@index-data')
     assert sequence_file_with_aliases['uuid'] in res.json['embedded_uuids']
+
+
+def _assembly_errors(res):
+    return [
+        error for error in res.json['audit'].get('ERROR', [])
+        if error['category'] == 'inconsistent genome assembly'
+    ]
+
+
+def test_genome_assembly_taxa_covers_every_enum_value():
+    from snovault.schema_utils import load_schema
+    schema = load_schema('igvfd:schemas/raw_matrix_file.json')
+    prop = schema['properties']['genome_assembly']
+    assert set(matrix_file_audit.GENOME_ASSEMBLY_TAXA) == set(prop['enum'])
+    assert set(prop['enum_descriptions']) == set(prop['enum'])
+
+
+def test_genome_assembly_taxa_are_allowed_donor_taxa():
+    from snovault.schema_utils import load_schema
+    allowed = set()
+    for donor_schema in ('human_donor.json', 'non_human_donor.json'):
+        schema = load_schema(f'igvfd:schemas/{donor_schema}')
+        allowed.update(schema['properties']['taxa']['allowedTerms'])
+    assert set(matrix_file_audit.GENOME_ASSEMBLY_TAXA.values()) <= allowed
+
+
+def test_genome_assembly_matching_taxa_no_audit(indexer_testapp, raw_matrix_file):
+    # GRCh38 on a tissue from a human donor.
+    res = indexer_testapp.get(raw_matrix_file['@id'] + '@@index-data')
+    assert _assembly_errors(res) == []
+
+
+def test_genome_assembly_mismatched_taxa_audit(
+    testapp, indexer_testapp, raw_matrix_file, tissue, human_donor
+):
+    testapp.patch_json(raw_matrix_file['@id'], {'genome_assembly': 'GCF_028641065.1'}, status=200)
+    res = indexer_testapp.get(raw_matrix_file['@id'] + '@@index-data')
+    errors = _assembly_errors(res)
+    assert len(errors) == 1
+    detail = errors[0]['detail']
+    assert 'GCF_028641065.1' in detail
+    assert 'NCBITaxon:7782' in detail
+    assert 'NCBITaxon:9606' in detail
+    assert path_to_text(tissue['@id']) in detail
+    assert path_to_text(human_donor['@id']) in detail
+
+
+def test_genome_assembly_audit_reports_each_donor_once(
+    testapp, indexer_testapp, raw_matrix_file, tissue, tissue_with_description
+):
+    # Both tissues come from the same human donor.
+    testapp.patch_json(
+        raw_matrix_file['@id'],
+        {
+            'genome_assembly': 'GRCm39',
+            'samples': [tissue['@id'], tissue_with_description['@id']],
+        },
+        status=200,
+    )
+    res = indexer_testapp.get(raw_matrix_file['@id'] + '@@index-data')
+    assert len(_assembly_errors(res)) == 1
+
+
+@pytest.fixture
+def skate_tissue(testapp, other_lab, post_taxon, controlled_term_brain):
+    taxon = post_taxon('NCBITaxon:7782')
+    donor = testapp.post_json('/non_human_donor', {
+        'lab': other_lab['@id'],
+        'taxa': taxon['@id'],
+        'cxg_donor_id': 'lattice:test-cxg-nhd-skate-001',
+        'status': 'current',
+    }, status=201).json['@graph'][0]
+    return testapp.post_json('/tissue', {
+        'lab': other_lab['@id'],
+        'donors': [donor['@id']],
+        'sample_terms': [controlled_term_brain['@id']],
+        'status': 'current',
+    }, status=201).json['@graph'][0]
+
+
+def test_genome_assembly_non_model_species_no_audit(
+    testapp, indexer_testapp, raw_matrix_file, skate_tissue
+):
+    testapp.patch_json(
+        raw_matrix_file['@id'],
+        {'genome_assembly': 'GCF_028641065.1', 'samples': [skate_tissue['@id']]},
+        status=200,
+    )
+    res = indexer_testapp.get(raw_matrix_file['@id'] + '@@index-data')
+    assert _assembly_errors(res) == []
+
+
+def test_genome_assembly_audit_flags_only_mismatched_sample(
+    testapp, indexer_testapp, raw_matrix_file, tissue, skate_tissue
+):
+    testapp.patch_json(
+        raw_matrix_file['@id'],
+        {'genome_assembly': 'GCF_028641065.1', 'samples': [tissue['@id'], skate_tissue['@id']]},
+        status=200,
+    )
+    res = indexer_testapp.get(raw_matrix_file['@id'] + '@@index-data')
+    errors = _assembly_errors(res)
+    assert len(errors) == 1
+    assert path_to_text(tissue['@id']) in errors[0]['detail']
+    assert path_to_text(skate_tissue['@id']) not in errors[0]['detail']
+
+
+def test_genome_assembly_audit_depends_on_donor_and_taxa(
+    indexer_testapp, raw_matrix_file, human_donor, taxon_homo_sapiens
+):
+    # A donor whose taxa changes later must re-audit the matrix.
+    res = indexer_testapp.get(raw_matrix_file['@id'] + '@@index-data')
+    assert human_donor['uuid'] in res.json['embedded_uuids']
+    assert taxon_homo_sapiens['uuid'] in res.json['embedded_uuids']

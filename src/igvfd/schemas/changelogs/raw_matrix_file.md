@@ -2,6 +2,7 @@
 
 ### Minor changes since schema version 6
 
+* Extend `genome_assembly` enum list with 19 assemblies for non-model species, the references the Biohub pipeline uses: the NCBI accession for 17 of them (`GCF_` RefSeq, or `GCA_` GenBank for `GCA_048537945.1`), and `lab_assembled_sackow_v01` and `lab_assembled_platynereis_v01` for two lab-built assemblies not deposited at NCBI. Add `enum_descriptions` giving each value's organism and assembly name.
 * Add calculated property `geo_file_name`: the name under which the file is submitted to GEO, built from the GroupID and sample folders of a Cell Ranger output path (`processed/cellranger`) and the file name, joined with `_`. Absent for any other path.
 * Make the inherited `s3_uri` immutable with `requestMethod: POST`: it is set when the file is created, and a PATCH or PUT that changes it, or adds it to a file that has none, is rejected. Resending the stored value is still accepted.
 * Add optional `md5sum`, a lowercase hex MD5 of the file content, not allowed when `no_file_available` is true. This is not the `md5sum` removed in schema version 3: it is optional, and missing values are flagged by an ERROR audit rather than rejected.
