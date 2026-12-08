@@ -253,6 +253,10 @@ def test_controlled_term_chemical_identifiers_follow_term_id_not_ontology_source
     # Wrong check digit: aspirin is 50-78-2.
     'CAS:50-78-3',
     'CAS:51-78-2',
+    # Non-ASCII digits: a superscript, which int() rejects, and Arabic-Indic digits, which
+    # int() accepts and would give the same number a second spelling.
+    'CAS:50-78-\u00b2',
+    'CAS:\u0665\u0660-78-2',
     'INCHIKEY:BSYNRYMUTXBXSQ-UHFFFAOYSA',
     'INCHIKEY:bsynrymutxbxsq-uhfffaoysa-n',
     'CHEBI:15365',

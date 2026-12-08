@@ -28,9 +28,10 @@ CONTROLLED_TERM_DBXREF_PATTERN = re.compile(
 CONTROLLED_TERM_CHEBI_TERM_ID_PATTERN = re.compile(r'^CHEBI[:_]')
 
 
-# A CAS Registry Number as chemical_identifiers accepts it in controlled_term 6: no
-# leading zero, and a valid check digit, which _is_chemical_identifier_cas also tests.
-CONTROLLED_TERM_CHEMICAL_CAS_PATTERN = re.compile(r'^CAS:[1-9]\d{1,6}-\d{2}-\d(?![\s\S])')
+# A CAS Registry Number as chemical_identifiers accepts it in controlled_term 6: ASCII
+# digits, no leading zero, and a valid check digit, which _is_chemical_identifier_cas
+# also tests. See test_controlled_term_upgrade_chemical_cas_pattern_matches_schema.
+CONTROLLED_TERM_CHEMICAL_CAS_PATTERN = re.compile(r'^CAS:[1-9][0-9]{1,6}-[0-9]{2}-[0-9](?![\s\S])')
 
 
 def _is_chemical_identifier_cas(dbxref):
