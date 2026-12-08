@@ -74,6 +74,22 @@ def test_controlled_term_upgrade_dbxref_pattern_matches_schema():
     )
 
 
+def test_controlled_term_upgrade_chemical_cas_pattern_matches_schema():
+    from igvfd.upgrade.controlled_term import CONTROLLED_TERM_CHEMICAL_CAS_PATTERN
+
+    schema = load_schema('igvfd:schemas/controlled_term.json')
+    pattern = schema['properties']['chemical_identifiers']['items']['pattern']
+    prefix, suffix = '^(', ')(?![\\s\\S])'
+    assert pattern.startswith(prefix) and pattern.endswith(suffix)
+    branches = pattern[len(prefix):-len(suffix)].split('|')
+    cas_branches = [branch for branch in branches if branch.startswith('CAS:')]
+    assert CONTROLLED_TERM_CHEMICAL_CAS_PATTERN.pattern == f'^{cas_branches[0]}(?![\\s\\S])', (
+        'The CAS branch of controlled_term.json chemical_identifiers changed. Freeze the '
+        'current constant under a versioned name for the released 5->6 step, add a new '
+        'constant plus step, and point this test at the new constant.'
+    )
+
+
 def test_controlled_term_upgrade_2_3_keeps_valid_dbxrefs(upgrader):
     value = {
         'schema_version': '2',

@@ -1,3 +1,5 @@
+import re
+
 from pyramid.threadlocal import get_current_request
 from pyramid.traversal import find_resource
 from snovault import (
@@ -142,6 +144,7 @@ VALIDATOR_REGISTRY['isAllowedTerm'] = isAllowedTerm
 
 
 CAS_PREFIX = 'CAS:'
+CAS_NUMBER_FORMAT = re.compile(r'[0-9]+-[0-9]{2}-[0-9]')
 
 
 def isValidCasCheckDigit(value, schema):
@@ -150,8 +153,8 @@ def isValidCasCheckDigit(value, schema):
     if not isinstance(value, str) or not value.startswith(CAS_PREFIX):
         return None
     number = value[len(CAS_PREFIX):]
-    parts = number.split('-')
-    if len(parts) != 3 or not all(part.isdigit() for part in parts):
+    # ASCII digits only: str.isdigit() also accepts characters such as '²' that int() rejects.
+    if not CAS_NUMBER_FORMAT.fullmatch(number):
         return None
     if cas_check_digit_is_valid(number):
         return None
