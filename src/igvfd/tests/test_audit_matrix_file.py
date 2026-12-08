@@ -479,11 +479,12 @@ def test_genome_assembly_taxa_covers_every_enum_value():
 
 def test_genome_assembly_taxa_are_allowed_donor_taxa():
     from snovault.schema_utils import load_schema
-    allowed = set()
+    allowed = {}
     for donor_schema in ('human_donor.json', 'non_human_donor.json'):
         schema = load_schema(f'igvfd:schemas/{donor_schema}')
         allowed.update(schema['properties']['taxa']['allowedTerms'])
-    assert set(matrix_file_audit.GENOME_ASSEMBLY_TAXA.values()) <= allowed
+    for term_id, name in matrix_file_audit.GENOME_ASSEMBLY_TAXA.values():
+        assert allowed.get(term_id) == name
 
 
 def test_genome_assembly_matching_taxa_no_audit(indexer_testapp, raw_matrix_file):
@@ -501,7 +502,7 @@ def test_genome_assembly_mismatched_taxa_audit(
     assert len(errors) == 1
     detail = errors[0]['detail']
     assert 'GCF_028641065.1' in detail
-    assert 'NCBITaxon:7782' in detail
+    assert 'Leucoraja erinaceus (NCBITaxon:7782)' in detail
     assert 'NCBITaxon:9606' in detail
     assert path_to_text(tissue['@id']) in detail
     assert path_to_text(human_donor['@id']) in detail
