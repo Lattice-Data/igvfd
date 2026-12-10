@@ -1426,7 +1426,34 @@ def test_raw_matrix_file_genome_assembly_enum(testapp, other_lab):
     )
 
 
-@pytest.mark.parametrize('genome_assembly', ['GRCh38', 'GRCm39', 'GRCz11'])
+@pytest.mark.parametrize('genome_assembly', ['GCF_028641065.1_Leri_hhj_1', 'GCF_028641065', 'Leri_hhj_1'])
+def test_raw_matrix_file_genome_assembly_rejects_non_accession_spellings(
+    testapp, other_lab, tissue, genome_assembly
+):
+    testapp.post_json(
+        '/raw_matrix_file',
+        {
+            'lab': other_lab['@id'],
+            'file_format': 'h5',
+            'no_file_available': True,
+            'status': 'current',
+            **RAW_MATRIX_FILE_METADATA,
+            'genome_assembly': genome_assembly,
+            'samples': [tissue['@id']],
+        },
+        status=422,
+    )
+
+
+@pytest.mark.parametrize('genome_assembly', [
+    'GRCh38',
+    'GRCm39',
+    'GRCz11',
+    'GCF_028641065.1',
+    'GCA_048537945.1',
+    'lab_assembled_sackow_v01',
+    'lab_assembled_platynereis_v01',
+])
 def test_raw_matrix_file_genome_assembly_values(testapp, other_lab, tissue, genome_assembly):
     res = testapp.post_json(
         '/raw_matrix_file',

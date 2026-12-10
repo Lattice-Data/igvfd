@@ -74,6 +74,79 @@ def audit_matrix_file_missing_md5sum(value, system):
     )
 
 
+# NCBITaxon term_id and name of the species each genome_assembly enum value belongs to.
+# Keep in step with the enum in raw_matrix_file.json; a test checks they match.
+GENOME_ASSEMBLY_TAXA = {
+    'GRCh38': ('NCBITaxon:9606', 'Homo sapiens'),
+    'GRCm39': ('NCBITaxon:10090', 'Mus musculus'),
+    'GRCz11': ('NCBITaxon:7955', 'Danio rerio'),
+    'GCA_048537945.1': ('NCBITaxon:27923', 'Mnemiopsis leidyi'),
+    'GCF_000004195.4': ('NCBITaxon:8364', 'Xenopus tropicalis'),
+    'GCF_000224145.3': ('NCBITaxon:7719', 'Ciona intestinalis'),
+    'GCF_000517525.1': ('NCBITaxon:6850', 'Limulus polyphemus'),
+    'GCF_001465895.1': ('NCBITaxon:105023', 'Nothobranchius furzeri'),
+    'GCF_001577835.2': ('NCBITaxon:93934', 'Coturnix japonica'),
+    'GCF_010993605.1': ('NCBITaxon:7757', 'Petromyzon marinus'),
+    'GCF_011386835.1': ('NCBITaxon:8478', 'Chrysemys picta bellii'),
+    'GCF_015706575.1': ('NCBITaxon:46514', 'Patiria miniata'),
+    'GCF_027887165.1': ('NCBITaxon:13616', 'Monodelphis domestica'),
+    'GCF_028641065.1': ('NCBITaxon:7782', 'Leucoraja erinaceus'),
+    'GCF_030867095.1': ('NCBITaxon:8496', 'Alligator mississippiensis'),
+    'GCF_032444005.1': ('NCBITaxon:111125', 'Ranitomeya imitator'),
+    'GCF_035594765.1': ('NCBITaxon:28377', 'Anolis carolinensis'),
+    'GCF_040869285.1': ('NCBITaxon:7769', 'Myxine glutinosa'),
+    'GCF_932526225.1': ('NCBITaxon:45351', 'Nematostella vectensis'),
+    'GCF_964019385.1': ('NCBITaxon:27933', 'Sycon ciliatum'),
+    'lab_assembled_platynereis_v01': ('NCBITaxon:3269935', 'Platynereis megalops'),
+    'lab_assembled_sackow_v01': ('NCBITaxon:10224', 'Saccoglossus kowalevskii'),
+}
+
+
+def audit_raw_matrix_file_genome_assembly_taxa_mismatch(value, system):
+    '''
+    [
+        {
+            "audit_description": "Raw matrix files are expected to specify a genome assembly of the same species as the taxa of the donors of their samples.",
+            "audit_category": "inconsistent genome assembly",
+            "audit_level": "ERROR"
+        }
+    ]
+    '''
+    assembly = value.get('genome_assembly')
+    if assembly not in GENOME_ASSEMBLY_TAXA:
+        return
+    expected_taxa, expected_name = GENOME_ASSEMBLY_TAXA[assembly]
+    request = system['request']
+    audit_message = get_audit_message(audit_raw_matrix_file_genome_assembly_taxa_mismatch)
+    object_type = space_in_words(value['@type'][0]).capitalize()
+    obj_id = value['@id']
+    seen_donors = set()
+    for sample_id in value.get('samples', []):
+        sample = request.embed(sample_id, '@@object?skip_calculated=true')
+        for donor_id in sample.get('donors', []):
+            if donor_id in seen_donors:
+                continue
+            seen_donors.add(donor_id)
+            taxa_id = request.embed(donor_id, '@@object?skip_calculated=true').get('taxa')
+            if not taxa_id:
+                continue
+            taxa_term_id = request.embed(taxa_id, '@@object?skip_calculated=true').get('term_id')
+            if taxa_term_id == expected_taxa:
+                continue
+            detail = (
+                f'{object_type} {audit_link(path_to_text(obj_id), obj_id)} '
+                f'has `genome_assembly` {assembly}, an assembly of {expected_name} ({expected_taxa}), '
+                f'but its sample {audit_link(path_to_text(sample_id), sample_id)} '
+                f'has donor {audit_link(path_to_text(donor_id), donor_id)} '
+                f'with `taxa` {audit_link(path_to_text(taxa_id), taxa_id)} ({taxa_term_id}).'
+            )
+            yield AuditFailure(
+                audit_message.get('audit_category', ''),
+                f'{detail} {audit_message.get("audit_description", "")}',
+                level=audit_message.get('audit_level', ''),
+            )
+
+
 def sequence_file_set_paths(request, file_id):
     '''Paths of the SequenceFileSets that link file_id in any slot.
 
@@ -152,6 +225,7 @@ def audit_matrix_file_derived_from_incomplete_sequence_file_set(value, system):
 
 function_dispatcher_raw_matrix_file_object = {
     'audit_raw_matrix_file_software_without_version': audit_raw_matrix_file_software_without_version,
+    'audit_raw_matrix_file_genome_assembly_taxa_mismatch': audit_raw_matrix_file_genome_assembly_taxa_mismatch,
     'audit_matrix_file_missing_md5sum': audit_matrix_file_missing_md5sum,
     'audit_matrix_file_derived_from_incomplete_sequence_file_set': audit_matrix_file_derived_from_incomplete_sequence_file_set,
     'audit_file_missing_file_set': audit_file_missing_file_set,
