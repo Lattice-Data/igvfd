@@ -61,7 +61,7 @@
         },
         "controlled_terms": {
             "title": "Controlled Terms",
-            "description": "Ontology terms for the agents or factors making up this condition: ChEBI terms for chemicals, UniProt terms for proteins and antibodies, and EFO terms for diets and similar factors.",
+            "description": "Controlled terms for the agents or factors making up this condition: ChEBI terms for chemicals (or, for a chemical without a ChEBI term, a controlled term identified by PubChem CID, CAS Registry Number or InChIKey), UniProt terms for proteins and antibodies, and EFO terms for diets and similar factors.",
             "comment": "See controlled_term.json for available identifiers. Either controlled_terms or description is required.",
             "type": "array",
             "minItems": 1,
@@ -122,7 +122,8 @@
     ],
     "exact_searchable_fields": [
         "@type",
-        "controlled_terms.term_id"
+        "controlled_terms.term_id",
+        "controlled_terms.chemical_identifiers"
     ],
     "changelog": "/profiles/changelogs/experimental_condition.md"
 }
