@@ -131,7 +131,7 @@
         },
         "chemical_identifiers": {
             "title": "Chemical Identifiers",
-            "description": "Identifiers of this chemical outside ChEBI: PubChem Compound CIDs, CAS Registry Numbers and InChIKeys. List every identifier that is known for the exact form used. Each identifier can belong to only one term.",
+            "description": "Identifiers of this chemical other than its ChEBI ID: PubChem Compound CIDs, CAS Registry Numbers and InChIKeys. Allowed on ChEBI terms and on chemicals without a ChEBI term, never on other ontologies. List every identifier that is known for the exact form used, and always the PubChem CID when one exists. Each identifier can belong to only one term.",
             "comment": "This property is affected by dependencies. See dependentSchemas. Allowed only on ChEBI terms and on terms without a term_id. PUBCHEM is a Compound CID, not a Substance SID.",
             "type": "array",
             "minItems": 1,
