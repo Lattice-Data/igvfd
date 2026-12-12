@@ -100,7 +100,7 @@ def _is_valid_developmental_stage(stage, system):
     if ontology_source in ALLOWED_DEVELOPMENTAL_STAGE_ONTOLOGY_SOURCES:
         return True
     if ontology_source == 'UBERON':
-        ontology = system['request'].registry['ontology']
+        ontology = system['registry']['ontology']
         return _is_uberon_life_cycle_stage(stage.get('term_id'), ontology)
     return False
 
