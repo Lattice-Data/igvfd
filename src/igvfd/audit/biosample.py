@@ -83,11 +83,33 @@ def audit_biosample_missing_sample_name(value, system):
     )
 
 
-def _developmental_stages_with_invalid_ontology(developmental_stages):
+UBERON_LIFE_CYCLE_STAGE = 'UBERON:0000105'
+
+
+def _is_uberon_life_cycle_stage(term_id, ontology):
+    # UBERON mixes anatomy and stages, so only terms under "life cycle stage" count.
+    if term_id == UBERON_LIFE_CYCLE_STAGE:
+        return True
+    if not term_id or term_id not in ontology:
+        return False
+    return UBERON_LIFE_CYCLE_STAGE in ontology[term_id].get('ancestors', {})
+
+
+def _is_valid_developmental_stage(stage, system):
+    ontology_source = stage.get('ontology_source', '')
+    if ontology_source in ALLOWED_DEVELOPMENTAL_STAGE_ONTOLOGY_SOURCES:
+        return True
+    if ontology_source == 'UBERON':
+        ontology = system['request'].registry['ontology']
+        return _is_uberon_life_cycle_stage(stage.get('term_id'), ontology)
+    return False
+
+
+def _developmental_stages_with_invalid_ontology(developmental_stages, system):
     return [
         stage for stage in developmental_stages
         if isinstance(stage, dict)
-        and stage.get('ontology_source', '') not in ALLOWED_DEVELOPMENTAL_STAGE_ONTOLOGY_SOURCES
+        and not _is_valid_developmental_stage(stage, system)
     ]
 
 
@@ -95,7 +117,7 @@ def audit_biosample_invalid_developmental_stages_ontology(value, system):
     '''
     [
         {
-            "audit_description": "Biosamples are expected to reference a developmental-stage controlled term.",
+            "audit_description": "Biosamples are expected to reference a developmental-stage controlled term (HsapDv, MmusDv, FBdv, WBls, ZFS, or a UBERON life cycle stage).",
             "audit_category": "invalid developmental stage",
             "audit_level": "ERROR"
         }
@@ -104,7 +126,7 @@ def audit_biosample_invalid_developmental_stages_ontology(value, system):
     developmental_stages = value.get('developmental_stages', [])
     if not isinstance(developmental_stages, list):
         return
-    invalid = _developmental_stages_with_invalid_ontology(developmental_stages)
+    invalid = _developmental_stages_with_invalid_ontology(developmental_stages, system)
     if not invalid:
         return
     audit_message = get_audit_message(audit_biosample_invalid_developmental_stages_ontology)
