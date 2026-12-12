@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import pytest
 
 from igvfd.audit.biosample import (
@@ -5,6 +7,19 @@ from igvfd.audit.biosample import (
     audit_biosample_missing_developmental_stages,
     audit_biosample_missing_sample_name,
 )
+
+
+FAKE_ONTOLOGY = {
+    'UBERON:0000955': {'label': 'brain', 'ancestors': {'UBERON:0000062': 1}},
+    'UBERON:0000113': {
+        'label': 'post-juvenile adult stage',
+        'ancestors': {'UBERON:0000105': 1, 'UBERON:0000066': 1},
+    },
+}
+
+
+def _system(ontology=FAKE_ONTOLOGY):
+    return {'request': SimpleNamespace(registry={'ontology': ontology})}
 
 
 def _audit_errors(res):
@@ -90,20 +105,75 @@ def test_biosample_invalid_developmental_stages_ontology_no_audit():
     assert len(failures) == 0
 
 
-def test_biosample_invalid_developmental_stages_ontology_audit():
+@pytest.mark.parametrize(
+    'term_id',
+    [
+        'UBERON:0000955',  # brain: anatomy, not a stage
+        'UBERON:9999999',  # not in the ontology
+        None,
+    ],
+)
+def test_biosample_invalid_developmental_stages_ontology_audit(term_id):
+    stage = {
+        '@id': '/controlled-terms/IGVFDTEST0002/',
+        'ontology_source': 'UBERON',
+    }
+    if term_id:
+        stage['term_id'] = term_id
+    value = {
+        '@type': ['Tissue'],
+        '@id': '/tissues/IGVFDTEST0001/',
+        'developmental_stages': [stage],
+    }
+    failures = list(audit_biosample_invalid_developmental_stages_ontology(value, _system()))
+    assert len(failures) == 1
+    assert failures[0].category == 'invalid developmental stage'
+
+
+@pytest.mark.parametrize(
+    'term_id',
+    [
+        'UBERON:0000113',  # post-juvenile adult stage, under life cycle stage
+        'UBERON:0000105',  # life cycle stage itself
+    ],
+)
+def test_biosample_invalid_developmental_stages_ontology_uberon_stage_no_audit(term_id):
     value = {
         '@type': ['Tissue'],
         '@id': '/tissues/IGVFDTEST0001/',
         'developmental_stages': [
             {
-                '@id': '/controlled-terms/IGVFDTEST0002/',
+                '@id': '/controlled-terms/IGVFDTEST0005/',
+                'term_id': term_id,
                 'ontology_source': 'UBERON',
             },
         ],
     }
-    failures = list(audit_biosample_invalid_developmental_stages_ontology(value, {}))
+    failures = list(audit_biosample_invalid_developmental_stages_ontology(value, _system()))
+    assert len(failures) == 0
+
+
+def test_biosample_invalid_developmental_stages_ontology_mixed_lists_only_invalid():
+    value = {
+        '@type': ['Tissue'],
+        '@id': '/tissues/IGVFDTEST0001/',
+        'developmental_stages': [
+            {
+                '@id': '/controlled-terms/IGVFDTEST0005/',
+                'term_id': 'UBERON:0000113',
+                'ontology_source': 'UBERON',
+            },
+            {
+                '@id': '/controlled-terms/IGVFDTEST0002/',
+                'term_id': 'UBERON:0000955',
+                'ontology_source': 'UBERON',
+            },
+        ],
+    }
+    failures = list(audit_biosample_invalid_developmental_stages_ontology(value, _system()))
     assert len(failures) == 1
-    assert failures[0].category == 'invalid developmental stage'
+    assert 'IGVFDTEST0002' in failures[0].detail
+    assert 'IGVFDTEST0005' not in failures[0].detail
 
 
 def test_biosample_invalid_developmental_stages_ontology_zfs_no_audit():
@@ -277,6 +347,37 @@ def test_biosample_with_zebrafish_developmental_stages_audit_clean(
         error['category'] == 'missing developmental stage'
         for error in errors_list
     )
+    assert not any(
+        error['category'] == 'invalid developmental stage'
+        for error in errors_list
+    )
+
+
+@pytest.mark.parametrize('biosample_type', ['tissue', 'organoid'])
+def test_biosample_with_uberon_developmental_stages_audit_clean(
+    testapp,
+    indexer_testapp,
+    other_lab,
+    human_donor,
+    controlled_term_brain,
+    controlled_term_dev_stage_uberon,
+    biosample_type,
+):
+    config = {
+        'tissue': '/tissue',
+        'organoid': '/organoid',
+    }
+    endpoint = config[biosample_type]
+    item = {
+        'lab': other_lab['@id'],
+        'donors': [human_donor['@id']],
+        'sample_terms': [controlled_term_brain['@id']],
+        'developmental_stages': [controlled_term_dev_stage_uberon['@id']],
+        'status': 'current',
+    }
+    biosample = testapp.post_json(endpoint, item, status=201).json['@graph'][0]
+    res = indexer_testapp.get(biosample['@id'] + '@@index-data')
+    errors_list = _audit_errors(res)
     assert not any(
         error['category'] == 'invalid developmental stage'
         for error in errors_list

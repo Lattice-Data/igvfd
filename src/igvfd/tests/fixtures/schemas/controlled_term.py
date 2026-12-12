@@ -136,6 +136,16 @@ def controlled_term_dev_stage_zebrafish(testapp):
 
 
 @pytest.fixture
+def controlled_term_dev_stage_uberon(testapp):
+    item = {
+        'term_id': 'UBERON:0000113',
+        'ontology_source': 'UBERON',
+        'status': 'current',
+    }
+    return testapp.post_json('/controlled_term', item, status=201).json['@graph'][0]
+
+
+@pytest.fixture
 def controlled_term_brain(testapp):
     item = {
         'term_id': 'UBERON:0000955',
