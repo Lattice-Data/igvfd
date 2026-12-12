@@ -1,5 +1,3 @@
-from types import SimpleNamespace
-
 import pytest
 
 from igvfd.audit.biosample import (
@@ -19,7 +17,7 @@ FAKE_ONTOLOGY = {
 
 
 def _system(ontology=FAKE_ONTOLOGY):
-    return {'request': SimpleNamespace(registry={'ontology': ontology})}
+    return {'registry': {'ontology': ontology}}
 
 
 def _audit_errors(res):
