@@ -17,7 +17,7 @@ def audit_experimental_condition_controlled_term_ontology_source(value, system):
     '''
     [
         {
-            "audit_description": "Experimental conditions are expected to reference ChEBI, UniProt or EFO controlled terms.",
+            "audit_description": "Experimental conditions are expected to reference ChEBI, UniProt or EFO controlled terms, or chemicals without a term ID.",
             "audit_category": "invalid ontological term",
             "audit_level": "WARNING"
         }
@@ -29,6 +29,10 @@ def audit_experimental_condition_controlled_term_ontology_source(value, system):
     expected = f'{", ".join(EXPECTED_ONTOLOGY_SOURCES[:-1])} or {EXPECTED_ONTOLOGY_SOURCES[-1]}'
     for controlled_term in value.get('controlled_terms', []):
         if not isinstance(controlled_term, dict):
+            continue
+        if not controlled_term.get('term_id'):
+            # Only a chemical identified by chemical_identifiers can lack a term_id,
+            # and chemicals are expected here.
             continue
         source = controlled_term.get('ontology_source', '')
         if source in EXPECTED_ONTOLOGY_SOURCES:

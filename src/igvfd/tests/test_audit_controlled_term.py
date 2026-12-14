@@ -1,6 +1,7 @@
 import pytest
 
 from igvfd.audit.controlled_term import (
+    audit_controlled_term_chemical_missing_pubchem,
     audit_controlled_term_deprecated,
     audit_controlled_term_not_in_ontology,
 )
@@ -8,6 +9,7 @@ from igvfd.audit.controlled_term import (
 
 CATEGORY = 'deprecated ontological term'
 NOT_IN_ONTOLOGY_CATEGORY = 'unrecognized ontological term'
+MISSING_PUBCHEM_CATEGORY = 'missing PubChem CID'
 
 
 def _audit_errors(res):
@@ -180,3 +182,60 @@ def test_controlled_term_not_in_ontology_audit(indexer_testapp, controlled_term_
     ]
     assert len(warnings) == 1
     assert '`CL:9000000`, which is not in the pinned ontology file' in warnings[0]['detail']
+
+
+def _chemical_value(term_id=None, identifiers=None):
+    value = {'@type': ['ControlledTerm', 'Item'], '@id': '/controlled_terms/chemical/'}
+    if term_id:
+        value['term_id'] = term_id
+    if identifiers is not None:
+        value['chemical_identifiers'] = identifiers
+    return value
+
+
+@pytest.mark.parametrize('term_id, identifiers', [
+    ('CHEBI:15365', None),
+    ('CHEBI:15365', ['CAS:50-78-2']),
+    ('CHEBI_15365', ['INCHIKEY:BSYNRYMUTXBXSQ-UHFFFAOYSA-N']),
+    (None, ['CAS:50-78-2', 'INCHIKEY:BSYNRYMUTXBXSQ-UHFFFAOYSA-N']),
+])
+def test_chemical_missing_pubchem_fires_warning(term_id, identifiers):
+    failures = list(audit_controlled_term_chemical_missing_pubchem(_chemical_value(term_id, identifiers), {}))
+    assert len(failures) == 1
+    assert failures[0].category == MISSING_PUBCHEM_CATEGORY
+    assert failures[0].__json__()['level_name'] == 'WARNING'
+    assert 'is a chemical with no `PUBCHEM:` identifier in `chemical_identifiers`.' in failures[0].detail
+
+
+@pytest.mark.parametrize('term_id, identifiers', [
+    # A chemical with a PubChem CID, with or without a ChEBI term.
+    ('CHEBI:15365', ['PUBCHEM:2244']),
+    (None, ['CAS:50-78-2', 'PUBCHEM:2244']),
+    # Not a chemical, so no PubChem CID is expected.
+    ('CL:0000000', None),
+    ('uniprot:P01308', None),
+    ('EFO:0002755', None),
+])
+def test_chemical_missing_pubchem_no_audit(term_id, identifiers):
+    assert list(audit_controlled_term_chemical_missing_pubchem(_chemical_value(term_id, identifiers), {})) == []
+
+
+def test_chemical_missing_pubchem_audit(testapp, indexer_testapp):
+    without_cid = testapp.post_json(
+        '/controlled_term',
+        {'name': 'aspirin', 'chemical_identifiers': ['CAS:50-78-2'], 'status': 'current'},
+        status=201,
+    ).json['@graph'][0]
+    with_cid = testapp.post_json(
+        '/controlled_term',
+        {'name': 'caffeine', 'chemical_identifiers': ['PUBCHEM:2519'], 'status': 'current'},
+        status=201,
+    ).json['@graph'][0]
+    res = indexer_testapp.get(without_cid['@id'] + '@@index-data')
+    warnings = [
+        error for error in res.json['audit'].get('WARNING', [])
+        if error['category'] == MISSING_PUBCHEM_CATEGORY
+    ]
+    assert len(warnings) == 1
+    res = indexer_testapp.get(with_cid['@id'] + '@@index-data')
+    assert not any(error['category'] == MISSING_PUBCHEM_CATEGORY for error in _audit_errors(res))

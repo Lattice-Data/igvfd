@@ -119,9 +119,45 @@ def audit_controlled_term_not_in_ontology(value, system):
     )
 
 
+CHEBI_TERM_ID_PATTERN = re.compile(r'^CHEBI[:_]')
+PUBCHEM_PREFIX = 'PUBCHEM:'
+
+
+def _is_chemical(value):
+    """Return whether a term is a chemical: a ChEBI term, or a term without a term_id."""
+    # The schema allows a term without a term_id only when it carries chemical_identifiers.
+    term_id = value.get('term_id')
+    return not term_id or bool(CHEBI_TERM_ID_PATTERN.search(term_id))
+
+
+def audit_controlled_term_chemical_missing_pubchem(value, system):
+    '''
+    [
+        {
+            "audit_description": "Chemical controlled terms are expected to list their PubChem Compound CID in `chemical_identifiers`. Two terms for the same chemical collide on a shared identifier, so a CID on every chemical stops one chemical being submitted twice under different identifiers.",
+            "audit_category": "missing PubChem CID",
+            "audit_level": "WARNING"
+        }
+    ]
+    '''
+    if not _is_chemical(value):
+        return
+    identifiers = value.get('chemical_identifiers', [])
+    if any(identifier.startswith(PUBCHEM_PREFIX) for identifier in identifiers):
+        return
+    audit_message = get_audit_message(audit_controlled_term_chemical_missing_pubchem)
+    detail = f'{_term_text(value)} is a chemical with no `PUBCHEM:` identifier in `chemical_identifiers`.'
+    yield AuditFailure(
+        audit_message.get('audit_category', ''),
+        f'{detail} {audit_message.get("audit_description", "")}',
+        level=audit_message.get('audit_level', ''),
+    )
+
+
 function_dispatcher_controlled_term_object = {
     'audit_controlled_term_deprecated': audit_controlled_term_deprecated,
     'audit_controlled_term_not_in_ontology': audit_controlled_term_not_in_ontology,
+    'audit_controlled_term_chemical_missing_pubchem': audit_controlled_term_chemical_missing_pubchem,
 }
 
 
